@@ -1,10 +1,13 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import StatCard from "../components/dashboard/StatCard.vue";
-import api from "../services/api";
+// import api from "../services/api";
+import { salesApi } from "../services/salesApi";
+import { getApiError } from "../services/apiError";
 
-const loading = ref(true);
+const loading = ref(false);
 const error = ref("");
+const lastUpdated = ref("");
 
 const statistics = ref([
   {
@@ -38,47 +41,49 @@ async function loadDashboard() {
   error.value = "";
 
   try {
-    const response = await api.get("/api/v1/sales/summary");
-    const data = response.data;
-
+    const response = await salesApi.getSummary();
+    const data = response.data.data;
+    const revenue = Number(data.total_revenue ?? 0);
+    const sales = Number(data.total_sales ?? 0);
+    const orders = Number(data.total_orders ?? 0);
     statistics.value = [
       {
         title: "Total Revenue",
-        value: `$${Number(data.total_revenue).toFixed(2)}`,
+        value: `$${revenue.toFixed(2)}`,
         description: "From imported sales",
         icon: "💰",
       },
       {
         title: "Total Sales",
-        value: Number(data.total_sales).toLocaleString(),
+        value: sales.toLocaleString(),
         description: "Units sold",
         icon: "🛒",
       },
       {
         title: "Total Orders",
-        value: Number(data.total_orders).toLocaleString(),
+        value: orders.toLocaleString(),
         description: "Recorded orders",
         icon: "📦",
       },
       {
         title: "Average Order",
-        value: `$${(data.total_orders > 0
-          ? data.total_revenue / data.total_orders
-          : 0
-        ).toFixed(2)}`,
+        value: `$${(orders > 0 ? revenue / orders : 0).toFixed(2)}`,
         description: "Average order value",
         icon: "📈",
       },
     ];
+    lastUpdated.value = new Date().toLocaleString();
   } catch (err) {
-    error.value = "Unable to load dashboard data.";
-    console.error(err);
+    error.value = getApiError(err) || "Failed to load dashboard data.";
+    console.error("Dashboard API error:", err);
   } finally {
     loading.value = false;
   }
 }
 
-onMounted(loadDashboard);
+onMounted(() => {
+  loadDashboard();
+});
 </script>
 
 <template>
@@ -89,37 +94,33 @@ onMounted(loadDashboard);
         <p>Overview of your sales performance</p>
       </div>
 
-      <span class="demo-badge">DEVELOPMENT</span>
+      <button @click="loadDashboard" :disabled="loading">
+        {{ loading ? "loading...." : "Refresh Data" }}
+      </button>
     </div>
 
-    <p v-if="loading">Loading dashboard...</p>
+    <div v-if="error" class="error-box">
+      <p>{{ error }}</p>
+      <button @click="loadDashboard">Try Again</button>
+    </div>
 
-    <div v-else>
-      <p v-if="error" class="error-message">
-        {{ error }}
-      </p>
+    <div v-if="loading" class="loading">Loading dashboard information....</div>
 
-      <div class="stats-grid">
-        <StatCard
-          v-for="stat in statistics"
-          :key="stat.title"
-          :title="stat.title"
-          :value="stat.value"
-          :description="stat.description"
-          :icon="stat.icon"
-        />
-      </div>
+    <div v-else class="stats-grid">
+      <StatCard
+        v-for="stat in statistics"
+        :key="stat.title"
+        :title="stat.title"
+        :value="stat.value"
+        :description="stat.description"
+        :icon="stat.icon"
+      />
     </div>
 
     <div class="welcome-card">
-      <h2>Welcome to SalesPredict AI</h2>
-      <p>Your AI-powered sales analytics and forecasting platform.</p>
-      <p>
-        Sales data management, historical analytics and machine learning
-        predictions are coming in later phases.
-      </p>
-
-      <button @click="loadDashboard">Refresh Dashboard</button>
+      <h2>SalesPredict AI</h2>
+      <p>AI-powered sales analytics and forecasting platform.</p>
+      <p v-if="lastUpdated">Last updated: {{ lastUpdated }}</p>
     </div>
   </div>
 </template>
@@ -134,64 +135,62 @@ onMounted(loadDashboard);
 
 .page-heading h1 {
   margin: 0 0 8px;
-  font-size: 25px;
 }
 
 .page-heading p {
-  margin: 0;
-  color: #6b7280;
-  font-size: 13px;
-}
-
-.demo-badge {
-  font-size: 11px;
-  background: #dbeafe;
-  color: #1e40af;
-  padding: 8px 12px;
-  border-radius: 6px;
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.welcome-card {
-  margin-top: 25px;
-  padding: 25px;
-  background: white;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-}
-
-.welcome-card p {
-  color: #6b7280;
-  line-height: 1.7;
-}
-
-.error-message {
-  color: #dc2626;
+     color: #6b7280;
 }
 
 button {
-  background: #2563eb;
-  color: white;
-  border: 0;
-  border-radius: 7px;
-  padding: 10px 16px;
-  cursor: pointer;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 7px;
+    padding: 10px 16px;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+
+.error-box {
+    background: #fee2e2;
+    color: #991b1b;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+.loading {
+    padding: 25px;
+    color: #6b7280;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.welcome-card {
+    background: white;
+    padding: 25px;
+    margin-top: 25px;
+    border-radius: 12px;
 }
 
 @media (max-width: 1000px) {
-  .stats-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
 }
 
 @media (max-width: 500px) {
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
+    .stats-grid {
+        grid-template-columns: 1fr;
+    }
 }
 </style>
