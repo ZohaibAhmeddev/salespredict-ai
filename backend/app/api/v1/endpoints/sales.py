@@ -1,32 +1,47 @@
-from fastapi import APIRouter
+
+from fastapi import APIRouter, Query
 from app.services.sales_service import (
     get_sales_records,
-    get_sales_summary
+    get_sales_summary,
 )
 from app.schemas.common import ApiResponse
 
-router = APIRouter(
-    prefix ="/sales",
-    tags = ["Sales"]
-)
+router = APIRouter(prefix="/sales", tags=["Sales"])
 
-@router.get("/", response_model=ApiResponse)
-def get_sales():
-    records = get_sales_records()
+
+@router.get("/")
+def get_sales(
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1, le=100),
+    search: str | None = None,
+    region: str | None = None,
+    sort_by: str = "sale_date",
+    order: str = "desc",
+):
+    result = get_sales_records(
+        page=page,
+        limit=limit,
+        search=search,
+        region=region,
+        sort_by=sort_by,
+        order=order,
+    )
 
     return {
         "success": True,
         "message": "Sales records retrieved successfully",
-        "data":{
-            "records": records,
-            "total_records": len(records)
-        }
+        "data": result["records"],
+        "total_records": result["total_records"],
+        "page": result["page"],
+        "limit": result["limit"],
+        "total_pages": result["total_pages"],
     }
 
+
 @router.get("/summary", response_model=ApiResponse)
-def sale_summary():
+def sales_summary():
     return {
         "success": True,
         "message": "Sales summary retrieved successfully",
-        "data": get_sales_summary()
+        "data": get_sales_summary(),
     }
