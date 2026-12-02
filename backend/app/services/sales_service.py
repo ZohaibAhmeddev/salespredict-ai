@@ -1,5 +1,8 @@
 
 from app.services.sample_sales import sales_data
+from app.core.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 def get_sales_records(
@@ -56,6 +59,8 @@ def get_sales_records(
         (total_records + limit - 1) // limit
         if total_records else 0
     )
+    
+    logger.info("Sales records retrieved | total=%s | page=%s",total_records, page)
 
     return {
         "records": paginated_records,
@@ -76,6 +81,8 @@ def get_sales_summary():
     total_quantity = sum(
         sale["quantity"] for sale in sales_data
     )
+    
+    logger.info("Sales summary generated")
 
     return {
         "total_sales": total_quantity,
