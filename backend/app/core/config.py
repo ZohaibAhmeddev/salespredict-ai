@@ -5,7 +5,7 @@ class Settings(BaseSettings):
     App_VERSION: str = "1.0.0"
     DEBUG: bool= True
     FRONTEND_URL: str = "http://localhost:5173"
-
+    DATABASE_URL: str
     model_config = SettingsConfigDict(
         env_file = ".env",
         env_file_encoding="utf-8",
